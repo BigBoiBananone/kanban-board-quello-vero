@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevTask Manager - Kanban Board</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.10.2/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        /* Scurisce lo sfondo del body solo quando il tema è scuro, rendendo base-100 più distinguibile */
+        html[data-theme="dark"] body {
+            background-color: #1a202c; /* Un colore leggermente più scuro di base-100 scuro */
+        }
+
+        /* Aggiunge un bordo sottile e un colore di sfondo leggermente diverso per le colonne */
+        .column-card {
+            border: 1px solid var(--fallback-b2, oklch(var(--b2))); /* Bordo da un colore di base-2 di DaisyUI */
+            background-color: var(--fallback-b1, oklch(var(--b1))); /* Assicurati che il bg sia base-100 */
+        }
+    </style>
+</head>
+<body class="min-h-screen p-8 transition-colors duration-300"> 
+
+    <div class="container mx-auto">
+        
+        <header class="mb-8">
+            <h1 class="text-3xl font-bold mb-4">DevTask Manager</h1>
+            
+            <div class="flex items-center gap-4">
+                <button id="open-issue-btn" class="btn btn-primary">Nuova issue</button> 
+                
+                <input type="text" id="search-input" placeholder="Cerca per titolo, descrizione o assegnatario" class="input input-bordered w-full max-w-xs" />
+                
+                <button id="theme-toggle-btn" class="btn btn-ghost btn-circle text-xl">
+                    <span id="theme-icon">☀️</span>
+                </button>
+            </div>
+            
+            <div id="counters" class="flex gap-4 mt-4">
+                </div>
+        </header>
+
+        <main id="kanban-board" class="grid grid-cols-1 md:grid-cols-4 gap-6">
+            
+            <div id="backlog" data-status="backlog" class="bg-base-100 p-4 rounded-lg shadow-lg column-card">
+                <h2 class="text-xl font-semibold mb-4 border-b pb-2">Backlog <span class="badge badge-lg" id="count-backlog">0</span></h2>
+                <div id="issues-backlog" class="space-y-4 min-h-[100px]"></div>
+            </div>
+
+            <div id="in-progress" data-status="in-progress" class="bg-base-100 p-4 rounded-lg shadow-lg column-card">
+                <h2 class="text-xl font-semibold mb-4 border-b pb-2">In Progress <span class="badge badge-lg badge-info" id="count-in-progress">0</span></h2>
+                <div id="issues-in-progress" class="space-y-4 min-h-[100px]"></div>
+            </div>
+
+            <div id="review" data-status="review" class="bg-base-100 p-4 rounded-lg shadow-lg column-card">
+                <h2 class="text-xl font-semibold mb-4 border-b pb-2">Review <span class="badge badge-lg badge-warning" id="count-review">0</span></h2>
+                <div id="issues-review" class="space-y-4 min-h-[100px]"></div>
+            </div>
+
+            <div id="done" data-status="done" class="bg-base-100 p-4 rounded-lg shadow-lg column-card">
+                <h2 class="text-xl font-semibold mb-4 border-b pb-2">Done <span class="badge badge-lg badge-success" id="count-done">0</span></h2>
+                <div id="issues-done" class="space-y-4 min-h-[100px]"></div>
+            </div>
+        </main>
+        
+        <dialog id="new_issue_modal" class="modal">
+            <div class="modal-box">
+                <h3 class="font-bold text-lg">Crea Nuova Issue</h3>
+                <form id="new-issue-form" class="py-4 space-y-4">
+                    <input type="text" id="issue-title" placeholder="Titolo dell'Issue" class="input input-bordered w-full" required>
+                    <textarea id="issue-description" placeholder="Descrizione dettagliata" class="textarea textarea-bordered w-full" required></textarea>
+                    <input type="text" id="issue-assignee" placeholder="Assegnatario (es. Marco, Laura)" class="input input-bordered w-full" required>
+                    <select id="issue-priority" class="select select-bordered w-full" required>
+                        <option value="high">Alta (high)</option>
+                        <option value="medium">Media (medium)</option>
+                        <option value="critical">Critica (critical)</option>
+                    </select>
+
+                    <label class="form-control w-full">
+                        <div class="label"><span class="label-text">Scadenza (opzionale)</span></div>
+                        <input type="date" id="issue-deadline" class="input input-bordered w-full" />
+                    </label>
+
+                    <div class="modal-action">
+                        <button type="submit" class="btn btn-primary">Crea Issue</button>
+                        <button type="button" class="btn" onclick="document.getElementById('new_issue_modal').close()">Annulla</button>
+                    </div>
+                </form>
+            </div>
+            <form method="dialog" class="modal-backdrop"><button>close</button></form>
+        </dialog>
+        
+        <dialog id="details_modal" class="modal">
+            <div class="modal-box">
+                <h3 class="font-bold text-xl mb-4" id="detail-title"></h3>
+                <div class="space-y-2 mb-4">
+                    <p><strong>Stato:</strong> <span id="detail-status" class="badge"></span></p>
+                    <p><strong>Priorità:</strong> <span id="detail-priority" class="badge"></span></p>
+                    <p><strong>Assegnatario:</strong> <span id="detail-assignee" class="badge badge-outline"></span></p>
+                    </div>
+                <p class="py-4 border-t whitespace-pre-wrap" id="detail-description"></p> 
+                
+                <div class="modal-action">
+                    <button type="button" class="btn" onclick="document.getElementById('details_modal').close()">Chiudi</button>
+                </div>
+            </div>
+            <form method="dialog" class="modal-backdrop"><button>close</button></form>
+        </dialog>
+
+        <dialog id="delete_confirm_modal" class="modal">
+            <div class="modal-box">
+                <h3 class="font-bold text-lg text-error">⚠️ Conferma Eliminazione</h3>
+                <p class="py-4">Sei sicuro di voler eliminare l'issue: **<span id="issue-to-delete-title"></span>**?</p>
+                <p class="text-sm text-warning">Questa azione non può essere annullata.</p>
+                
+                <div class="modal-action">
+                    <button type="button" onclick="confirmDeleteIssue()" class="btn btn-error">Sì, Elimina</button>
+                    
+                    <button type="button" class="btn" onclick="document.getElementById('delete_confirm_modal').close()">Annulla</button>
+                </div>
+            </div>
+            <form method="dialog" class="modal-backdrop"><button>close</button></form>
+        </dialog>
+
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>
